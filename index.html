@@ -1,0 +1,982 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinder</title>
+<style>
+:root{
+  --bg:#F6EFE4; --paper:#FFFCF7; --card:#FFFDF9; --ink:#2B1D16; --dim:#85725F; --line:rgba(43,29,22,.10);
+  --tomato:#E8553D; --basil:#2FA36F; --saffron:#E9A422; --teal:#1F9E8F; --plum:#7A55B0;
+  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --shadow: 0 1px 2px rgba(60,35,20,.08), 0 12px 28px -10px rgba(60,35,20,.28);
+  --shadow-lg: 0 2px 4px rgba(60,35,20,.08), 0 30px 60px -18px rgba(60,35,20,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans); color:var(--ink); overflow:hidden;
+  background:
+    radial-gradient(1100px 600px at 50% 45%, rgba(255,255,255,.75), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(120,80,50,.025) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(120,80,50,.025) 0 1px, transparent 1px 4px),
+    var(--bg);
+}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select,textarea{font:inherit;color:inherit}
+.app{height:100vh;display:flex;flex-direction:column;padding:16px clamp(16px,3vw,36px) 14px;max-width:1500px;margin:0 auto}
+
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand h1{font-family:var(--serif);font-style:italic;font-weight:700;font-size:2.1rem;letter-spacing:-.6px;line-height:1}
+.brand h1 span{color:var(--tomato)}
+.brand small{color:var(--dim);font-size:.85rem}
+.seg{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;box-shadow:var(--shadow)}
+.seg button{padding:7px 13px;border-radius:999px;font-size:.82rem;font-weight:600;color:var(--dim);white-space:nowrap;transition:.2s}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--ink);color:var(--paper)}
+.turn{display:none;align-items:center;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 12px;font-size:.84rem;box-shadow:var(--shadow)}
+.turn.on{display:flex}
+.turn button{background:var(--tomato);color:#fff;padding:5px 11px;border-radius:999px;font-weight:700;font-size:.78rem;white-space:nowrap}
+.turn button:hover{filter:brightness(1.08)}
+.nav{display:flex;gap:6px}
+.nb{display:flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:var(--paper);border:1px solid var(--line);font-size:.84rem;font-weight:600;box-shadow:var(--shadow);transition:transform .15s}
+.nb:hover{transform:translateY(-1px)}
+.nb svg{width:16px;height:16px}
+.nb .n{background:var(--tomato);color:#fff;font-size:.68rem;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 5px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;padding:14px 0 4px}
+.chip{padding:6px 12px;border-radius:999px;background:transparent;border:1px solid var(--line);font-size:.8rem;color:var(--dim);transition:.2s}
+.chip:hover{color:var(--ink);background:var(--paper)}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}
+.chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+/* ---------- table ---------- */
+.table{flex:1;min-height:0;display:grid;grid-template-columns:1fr minmax(300px,1.25fr) 1.35fr;gap:clamp(16px,3vw,48px);align-items:center;perspective:1800px}
+.col{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:0;height:100%}
+.col.mid{perspective:1600px}
+.col.left .label{margin-bottom:14px}
+.col.right .label{margin-bottom:4px}
+.label{font-size:.72rem;text-transform:uppercase;letter-spacing:1.6px;color:var(--dim);font-weight:700}
+
+/* draw pile */
+.draw{position:relative;width:min(190px,80%);aspect-ratio:5/7}
+.draw .cb{position:absolute;inset:0;transform:translate(calc(var(--i) * -2px), calc(var(--i) * -3px)) rotate(calc(var(--i) * .6deg - 1deg))}
+.draw.empty-pile{border:2px dashed var(--line);border-radius:18px}
+.cb{border-radius:18px;background:
+  radial-gradient(circle at 50% 50%, transparent 0 34%, rgba(255,255,255,.0) 34%),
+  repeating-radial-gradient(circle at 0 0, rgba(255,240,225,.16) 0 2px, transparent 2px 12px),
+  linear-gradient(150deg,#EF6A50,#C9412C);
+  box-shadow:0 0 0 5px var(--card) inset, 0 0 0 6px rgba(201,65,44,.35) inset, var(--shadow);
+  display:grid;place-items:center}
+.cb::after{content:"Dinder";font-family:var(--serif);font-style:italic;font-weight:700;color:#FFF3E6;font-size:1.5rem;letter-spacing:-.3px;
+  background:rgba(0,0,0,.12);padding:10px 16px;border-radius:999px;border:1.5px solid rgba(255,243,230,.6)}
+.count{font-family:var(--serif);font-size:1.2rem}
+.count b{font-size:1.6rem}
+.tools{display:flex;gap:8px}
+.tool{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);font-size:.8rem;font-weight:600;color:var(--dim);transition:.15s}
+.tool:hover{color:var(--ink);transform:translateY(-1px)}
+.tool:disabled{opacity:.4;pointer-events:none}
+.keys{font-size:.72rem;color:var(--dim);text-align:center;line-height:1.6}
+.keys kbd{font-family:var(--sans);background:var(--paper);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+
+/* active card */
+.slot{position:relative;width:min(100%, 370px, calc((100vh - 290px) * .714));aspect-ratio:5/7;transform-style:preserve-3d}
+.card{position:absolute;inset:0;transform-style:preserve-3d;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;will-change:transform}
+.card.dragging{cursor:grabbing}
+.card.anim{transition:transform .6s cubic-bezier(.45,.05,.25,1)}
+.card.dealing .back > *{visibility:hidden}
+.card.dealing .back{background:repeating-radial-gradient(circle at 0 0, rgba(255,240,225,.16) 0 2px, transparent 2px 12px),linear-gradient(150deg,#EF6A50,#C9412C) !important}
+.flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,1.3,.5,1)}
+.card.flipped .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:24px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:var(--shadow-lg)}
+.front{background:var(--card);display:flex;flex-direction:column}
+.plate{position:relative;flex:0 0 54%;display:grid;place-items:center;
+  background:
+    radial-gradient(circle at 50% 125%, rgba(0,0,0,.16), transparent 60%),
+    repeating-radial-gradient(circle at 20% 30%, rgba(255,255,255,.12) 0 2px, transparent 2px 14px),
+    linear-gradient(160deg, var(--c2), var(--c));}
+.dish{width:58%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle, #fff 0 56%, #f1e9de 57% 66%, #fff 67%);
+  box-shadow:0 16px 26px -10px rgba(0,0,0,.45), 0 0 0 6px rgba(255,255,255,.28)}
+.dish span{font-size:clamp(3rem, 9vh, 5.4rem);filter:drop-shadow(0 6px 6px rgba(0,0,0,.2));line-height:1}
+.badge,.ribbon{position:absolute;top:14px;padding:5px 10px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
+.badge{left:14px;background:rgba(255,255,255,.92);color:var(--c)}
+.ribbon{right:14px;background:var(--ink);color:#FFF3E6}
+.ribbon i{color:#FF8A73;font-style:normal}
+.body{padding:16px 20px 14px;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0}
+.body h2{font-family:var(--serif);font-size:clamp(1.35rem,3.6vh,1.9rem);line-height:1.08;letter-spacing:-.3px}
+.body p{color:var(--dim);font-size:.94rem;line-height:1.42;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.meta span{font-size:.74rem;padding:4px 9px;border-radius:999px;background:#F3E9DC;color:#6B5547;font-weight:600}
+.hint{position:absolute;bottom:11px;right:15px;font-size:.68rem;color:#BCA996}
+.back{transform:rotateY(180deg);color:#fff;padding:22px;display:flex;flex-direction:column;gap:12px;
+  background:radial-gradient(circle at 80% 0%, rgba(255,255,255,.22), transparent 50%), linear-gradient(160deg, var(--c), #2B1D16 150%)}
+.back .hd{display:flex;align-items:center;gap:12px}
+.back .hd span{font-size:2.4rem}
+.back h3{font-family:var(--serif);font-size:1.5rem;line-height:1.1}
+.back dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;background:rgba(0,0,0,.18);padding:14px;border-radius:14px;font-size:.9rem}
+.back dt{opacity:.75}
+.back dd{font-weight:600}
+.back .tags{display:flex;gap:6px;flex-wrap:wrap}
+.back .tags span{background:rgba(255,255,255,.18);padding:4px 9px;border-radius:999px;font-size:.75rem}
+.back .quote{font-family:var(--serif);font-style:italic;font-size:1.02rem;line-height:1.4}
+.back .foot{margin-top:auto;font-size:.72rem;opacity:.75}
+.stamp{position:absolute;top:30px;padding:5px 12px;border:4px solid;border-radius:12px;font-weight:900;font-size:1.8rem;letter-spacing:2px;opacity:0;pointer-events:none;z-index:5;background:rgba(255,255,255,.9);transform:translateZ(1px)}
+.stamp.like{left:22px;color:var(--basil);rotate:-14deg}
+.stamp.nope{right:22px;color:var(--tomato);rotate:14deg}
+.stamp.super{left:50%;top:auto;bottom:42%;color:#C98A0E;translate:-50% 0;rotate:-6deg}
+.empty{position:absolute;inset:0;border:2px dashed rgba(43,29,22,.18);border-radius:24px;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:26px}
+.empty.on{display:flex}
+.empty .big{font-size:3rem}
+.empty h2{font-family:var(--serif);font-size:1.5rem}
+.empty p{color:var(--dim);font-size:.9rem;line-height:1.45}
+
+.actions{display:flex;justify-content:center;align-items:center;gap:18px}
+.act{border-radius:50%;display:grid;place-items:center;background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .15s, background .2s, color .2s}
+.act:hover{transform:translateY(-3px) scale(1.06)}
+.act:active{transform:scale(.92)}
+.act svg{width:44%;height:44%}
+.act.md{width:54px;height:54px}
+.act.lg{width:66px;height:66px}
+.act.nope{color:var(--tomato)} .act.nope:hover{background:var(--tomato);color:#fff}
+.act.like{color:var(--basil)} .act.like:hover{background:var(--basil);color:#fff}
+.act.super{color:var(--saffron)} .act.super:hover{background:var(--saffron);color:#fff}
+.act:disabled{opacity:.35;pointer-events:none}
+
+/* piles */
+.piles{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,1.6vw,22px);width:100%;max-width:470px}
+.pile{display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;border-radius:18px;padding:10px 4px;transition:background .2s}
+.pile:hover{background:rgba(255,255,255,.55)}
+.stack{position:relative;width:min(100%,136px);aspect-ratio:5/7;border:2px dashed rgba(43,29,22,.16);border-radius:14px}
+.stack.has{border-color:transparent}
+.mini{position:absolute;inset:0;border-radius:14px;background:var(--card);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;
+  transform:rotate(var(--r)) translate(var(--x), var(--y))}
+.mini .mp{flex:0 0 58%;display:grid;place-items:center;font-size:2rem;background:linear-gradient(160deg,var(--c2),var(--c))}
+.mini .mn{padding:6px 8px;font-family:var(--serif);font-size:.8rem;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pile[data-v="pass"] .mini{filter:grayscale(.75) brightness(.97)}
+.mini.land{animation:land .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes land{from{transform:rotate(var(--r)) translate(var(--x),var(--y)) scale(1.12)}}
+.pl{display:flex;flex-direction:column;align-items:center;gap:2px}
+.pl b{font-size:.88rem;display:flex;align-items:center;gap:5px}
+.pl small{color:var(--dim);font-size:.75rem}
+.pile[data-v="super"] .pl b{color:#B57D0A}
+.pile[data-v="like"] .pl b{color:var(--basil)}
+.pile[data-v="pass"] .pl b{color:var(--tomato)}
+.matchbar{display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:12px 12px 12px 16px;box-shadow:var(--shadow);width:100%;max-width:470px}
+.matchbar .tx{flex:1;font-size:.88rem;line-height:1.35}
+.matchbar .tx b{font-family:var(--serif);font-size:1.25rem}
+.matchbar .tx small{color:var(--dim)}
+
+.btn{padding:10px 17px;border-radius:999px;background:var(--ink);color:var(--paper);font-weight:700;font-size:.86rem;transition:transform .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.btn.warn{background:var(--tomato);color:#fff}
+.btn.full{width:100%}
+.btn:disabled{opacity:.4;pointer-events:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+
+/* ---------- drawer ---------- */
+.scrim{position:fixed;inset:0;background:rgba(43,29,22,.28);opacity:0;pointer-events:none;transition:opacity .3s;z-index:80}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(470px,100vw);background:var(--paper);box-shadow:-20px 0 60px -20px rgba(43,29,22,.4);transform:translateX(105%);transition:transform .38s cubic-bezier(.3,.9,.3,1);z-index:90;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 10px}
+.dh h2{font-family:var(--serif);font-size:1.6rem}
+.dh button{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:1.2rem;color:var(--dim)}
+.dh button:hover{background:var(--bg);color:var(--ink)}
+.db{flex:1;overflow-y:auto;padding:4px 20px 24px}
+.sub{font-size:.72rem;text-transform:uppercase;letter-spacing:1.4px;color:var(--dim);margin:18px 0 10px;font-weight:700}
+.lead{color:var(--dim);font-size:.86rem;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.item{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 10px;margin-bottom:8px}
+.item .em{width:44px;height:44px;flex:none;border-radius:11px;display:grid;place-items:center;font-size:1.5rem;background:linear-gradient(160deg,var(--c2),var(--c))}
+.item .tx{flex:1;min-width:0}
+.item .tx b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .tx small{color:var(--dim);font-size:.76rem}
+.ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--dim);flex:none}
+.ic:hover{background:var(--bg);color:var(--ink)}
+.star{color:var(--saffron)}
+.search{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;margin-bottom:12px;outline:none}
+.search:focus,.form input:focus,.form select:focus{border-color:var(--tomato)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.panel h3{font-size:.95rem;margin-bottom:12px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:.76rem;color:var(--dim)}
+.form .wide{grid-column:1/-1}
+.form input,.form select{padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);outline:none}
+.form .check{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--bg);border-radius:12px;padding:10px 4px;text-align:center}
+.stat b{display:block;font-family:var(--serif);font-size:1.45rem}
+.stat small{color:var(--dim);font-size:.68rem}
+.bar{display:grid;grid-template-columns:105px 1fr 26px;align-items:center;gap:10px;font-size:.82rem;margin-bottom:8px}
+.bar .tr{height:9px;border-radius:5px;background:var(--bg);overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:5px}
+.bar em{font-style:normal;color:var(--dim);text-align:right}
+.seg.wide{display:flex;box-shadow:none}
+.seg.wide button{flex:1;padding:9px}
+.sig{text-align:center;color:var(--dim);font-size:.76rem;padding:12px 0 2px}
+.sig i{color:var(--tomato);font-style:normal}
+
+/* ---------- modal / toast / fx ---------- */
+.modal{position:fixed;inset:0;background:rgba(43,29,22,.45);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal.on{display:flex;animation:fade .25s}
+.sheet{width:min(100%,400px);background:var(--paper);border-radius:28px;padding:30px 26px;box-shadow:var(--shadow-lg);text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px;animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.sheet .kicker{font-size:.74rem;text-transform:uppercase;letter-spacing:2px;color:var(--tomato);font-weight:800}
+.sheet h2{font-family:var(--serif);font-style:italic;font-size:2.4rem;line-height:1}
+.sheet p{color:var(--dim);font-size:.92rem}
+.plate-lg{width:160px;height:160px;border-radius:50%;display:grid;place-items:center;font-size:4.6rem;
+  background:radial-gradient(circle,#fff 0 56%,#f1e9de 57% 66%,#fff 67%);box-shadow:0 0 0 10px rgba(232,85,61,.10),0 22px 40px -12px rgba(60,35,20,.5)}
+.dish-name{font-family:var(--serif);font-size:1.5rem;min-height:1.8em;display:flex;align-items:center}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.75);opacity:0}}
+.spin .plate-lg{animation:wob .18s infinite alternate}
+@keyframes wob{to{transform:rotate(8deg) scale(1.04)}}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(16px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:999px;font-size:.85rem;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:120}
+.toast.on{opacity:1;transform:translateX(-50%)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:110}
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 860px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100vh}
+  .brand small{display:none}
+  .table{grid-template-columns:1fr;gap:18px;padding-bottom:20px}
+  .col{height:auto}
+  .col.left{order:2;flex-direction:row;flex-wrap:wrap}
+  .col.left .draw,.col.left .label,.col.left .keys{display:none}
+  .col.mid{order:1}
+  .col.right{order:3}
+  .slot{width:min(100%,340px)}
+}
+@media (max-height: 640px) and (min-width: 861px){ .chips{padding:8px 0 0} .act.lg{width:56px;height:56px} .act.md{width:46px;height:46px} .keys{display:none} }
+@media (prefers-reduced-motion: reduce){ *{animation:none !important;transition-duration:.01s !important} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><h1>Din<span>der</span></h1><small>what's for dinner?</small></div>
+    <div class="turn" id="turn"></div>
+    <div class="seg" id="modes" role="group" aria-label="Swipe mode">
+      <button data-act="mode" data-val="solo">🙋 Solo</button>
+      <button data-act="mode" data-val="shared">👥 Together</button>
+    </div>
+    <nav class="nav">
+      <button class="nb" data-open="matches"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.4 3.3 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.7 0 5.9 3.9 4.5 7.2C19.5 16.4 12 21 12 21z"/></svg>Matches<span class="n" id="mcount" hidden></span></button>
+      <button class="nb" data-open="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8M3 3v8a2 2 0 0 0 2 2M17 21V3c2.5 1 4 4 4 8h-4"/></svg>Menu</button>
+      <button class="nb" data-open="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
+    </nav>
+  </header>
+  <div class="chips" id="chips"></div>
+
+  <main class="table">
+    <section class="col left">
+      <div class="label">The deck</div>
+      <div class="draw" id="draw"></div>
+      <div class="count" id="count"></div>
+      <div class="tools">
+        <button class="tool" data-act="undo" title="Undo (Z)">↶ Undo</button>
+        <button class="tool" data-act="resetdeck" title="Reset the deck">↺ Reset deck</button>
+      </div>
+      <div class="keys"><kbd>←</kbd> nope · <kbd>↑</kbd> must have · <kbd>→</kbd> yum<br><kbd>space</kbd> flip · <kbd>Z</kbd> undo</div>
+    </section>
+
+    <section class="col mid">
+      <div class="slot" id="slot"><div class="empty" id="empty"></div></div>
+      <div class="actions">
+        <button class="act lg nope" data-act="pass" title="Nope (←)" aria-label="Nope"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="act md super" data-act="super" title="Must have (↑)" aria-label="Must have"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.5 2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5-4.9-4.5 6.6-.8z"/></svg></button>
+        <button class="act lg like" data-act="like" title="Yum (→)" aria-label="Yum"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.4 3.3 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.7 0 5.9 3.9 4.5 7.2C19.5 16.4 12 21 12 21z"/></svg></button>
+      </div>
+    </section>
+
+    <section class="col right">
+      <div class="label" id="pilesLabel">Your piles</div>
+      <div class="piles">
+        <div class="pile" data-v="super" data-open="pile"><div class="stack"></div><div class="pl"><b>★ Must have</b><small></small></div></div>
+        <div class="pile" data-v="like" data-open="pile"><div class="stack"></div><div class="pl"><b>♥ Yum</b><small></small></div></div>
+        <div class="pile" data-v="pass" data-open="pile"><div class="stack"></div><div class="pl"><b>✕ Nope</b><small></small></div></div>
+      </div>
+      <div class="matchbar" id="matchbar"></div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"><div class="dh"><h2 id="dtitle"></h2><button data-act="closedrawer" aria-label="Close">✕</button></div><div class="db" id="dbody"></div></aside>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<canvas id="fx"></canvas>
+
+<!-- ============ MENU DATA ============
+     One row per dish. In the Tableau version this block is replaced by a live query
+     against the published datasource (same columns as dinners.csv).
+     [id, name, description, category, cuisine, emoji, minutes, cost, tags, ourPick] -->
+<script id="dinder-data">
+window.DINDER_DATA = [
+  [1, "The Wedding Rotisserie", "Nostalgia: Our wedding meal!", "takeout", "Southern Rotisserie", "🍗", 20, "$$", "comfort|local legend", 1],
+  [2, "Corner Sandwich Shop", "Delicious sandwiches and paninis", "takeout", "Deli", "🥪", 15, "$", "weeknight|local legend", 1],
+  [3, "Neighborhood Taco Spot", "Tacos Bravos - hard shell tacos wrapped in a soft-shell with beans", "takeout", "Mexican", "🌮", 15, "$", "local legend", 1],
+  [4, "Birria Tacos", "Grilled tacos with slow cooked pork in spices, served with its broth", "takeout", "Mexican", "🌮", 25, "$$", "comfort", 0],
+  [5, "Grilled Brats or Hotdogs", "Grilled brats, stadium dogs, or cheddarwursts", "homecooked", "American", "🌭", 25, "$", "grill|game day", 0],
+  [6, "Kabob House", "Mediterranean gyros", "takeout", "Mediterranean", "🥙", 20, "$$", "local legend", 1],
+  [7, "Neighborhood Pizza Night", "His favorite local pizza delivery", "takeout", "Pizza", "🍕", 30, "$$", "local legend|game day", 1],
+  [8, "Pho", "Vietnamese noodle soup", "cuisine", "Vietnamese", "🍜", 25, "$$", "comfort", 0],
+  [9, "Poorman's Tacos", "Cheap tacos or burrito bowls", "homecooked", "Mexican", "🌯", 20, "$", "budget|weeknight", 0],
+  [10, "Burgers", "Classic burgers with your favorite toppings", "homecooked", "American", "🍔", 30, "$$", "grill", 0],
+  [11, "Chicken Parmesan", "Breaded chicken with marinara and melted cheese", "homecooked", "Italian", "🍗", 45, "$$", "comfort", 0],
+  [12, "Pulled Pork Sandwiches", "Slow-cooked pulled pork on buns with choice of BBQ sauce", "homecooked", "BBQ", "🐖", 240, "$$", "slow cook", 0],
+  [13, "Ramen", "From your favorite shop or a packet at home", "cuisine", "Japanese", "🍜", 15, "$", "comfort|budget", 0],
+  [14, "Quesadillas", "Crispy tortillas filled with cheese and more", "quick", "Mexican", "🧀", 15, "$", "weeknight|budget", 0],
+  [15, "Butter Chicken", "Our go-to online recipe", "homecooked", "Indian", "🍛", 45, "$$", "family recipe|comfort", 1],
+  [16, "Breakfast for Dinner", "Pancakes or Waffles", "quick", "American", "🥞", 20, "$", "comfort|budget", 0],
+  [17, "Sushi Night", "Fishy", "takeout", "Japanese", "🍣", 30, "$$$", "date night", 0],
+  [18, "Chicken Caesar Salad", "Classic salad that's actually filling", "quick", "American", "🥗", 15, "$", "healthy", 0],
+  [19, "Pad Thai", "Sweet and tangy Thai noodles with peanuts", "cuisine", "Thai", "🥢", 30, "$$", "", 0],
+  [20, "Chinese Takeout", "Order from your favorite local spot", "takeout", "Chinese", "🥡", 30, "$$", "weeknight", 0],
+  [21, "Chicken with Roasted Veggies", "Healthy and flavorful sheet pan dinner", "homecooked", "American", "🥦", 40, "$", "healthy|weeknight", 0],
+  [22, "Grilled Cheese & Tomato Soup", "Comfort food at its finest", "homecooked", "American", "🍅", 20, "$", "comfort|budget", 0],
+  [23, "Chicken Stir-Fry", "Quick veggie-packed meal with soy sauce and ginger", "quick", "Chinese", "🫑", 20, "$", "healthy|weeknight", 0],
+  [24, "Spaghetti Carbonara", "Classic Italian pasta with eggs, cheese, and pancetta", "homecooked", "Italian", "🍝", 25, "$$", "date night", 0],
+  [25, "French Dip Sandwiches", "Like our favorite diner's, with red sauce", "homecooked", "American", "🥖", 30, "$$", "family recipe", 1],
+  [26, "Chicago Italian Beef", "Italian beef sandwiches and cheese fries", "takeout", "Chicago", "🍟", 20, "$$", "local legend", 1],
+  [27, "Steak & Potatoes", "Grilled to perfection", "homecooked", "American", "🥩", 40, "$$$", "date night|grill", 0],
+  [28, "Girl Dinner", "Charcuterie - basically adult lunchables", "quick", "Snack Board", "🧀", 5, "$", "no-cook", 1],
+  [29, "Chicken Cutlets & Rice Pilaf", "Breaded chicken and homemade rice pilaf", "homecooked", "American", "🍚", 35, "$", "family recipe|comfort", 1],
+  [30, "Date-Night Mexican", "Elevated Mexican cuisine", "takeout", "Mexican", "🫔", 30, "$$$", "date night|local legend", 1],
+  [31, "Birria Crunch Wrap Night", "Birria crunch wraps, that's all", "takeout", "Mexican", "🌯", 20, "$$", "local legend", 1],
+  [32, "Sheetpan Sliders", "A family recipe", "homecooked", "American", "🍔", 30, "$", "family recipe|game day", 1],
+  [33, "Bangers & Mash", "Sausages and mashed potatoes, maybe some mushy peas", "homecooked", "British", "🥔", 35, "$", "comfort", 0],
+  [34, "Dumplings", "Bao buns, soup dumplings, or gyoza", "homecooked", "Chinese", "🥟", 30, "$$", "", 0],
+  [35, "Skillet Cheeseburger Pasta", "Hum-Bao-Bao", "homecooked", "American", "🍲", 20, "$", "comfort|budget", 1],
+  [36, "Beef Stew", "Slow-cooked beef, carrots, & potatoes", "homecooked", "American", "🍲", 180, "$$", "slow cook|comfort", 0],
+  [37, "Chicken Pot-Pie", "Flaky crust over stew of chicken, carrots, peas and potatoes", "homecooked", "American", "🥧", 60, "$$", "comfort", 0],
+  [38, "American Breakfast", "Eggs, choice of breakfast meat, and hashbrowns", "cuisine", "American", "🍳", 20, "$", "comfort", 0],
+  [39, "Tapas Style Sheet Pan Meal", "Our go-to online recipe with chorizo and veggies", "homecooked", "Spanish", "🥘", 40, "$$", "family recipe", 1],
+  [40, "Juicy Lucy", "Cheese-stuffed burger, a Minneapolis classic. Mind the molten core", "cuisine", "Minnesotan", "🍔", 25, "$$", "local legend", 0],
+  [41, "Tater Tot Hotdish", "Midwest casserole with a crispy tot lid", "homecooked", "Minnesotan", "🥔", 50, "$", "comfort|budget", 0],
+  [42, "Walleye Fish Fry", "Crispy battered walleye, tartar sauce, lemon wedge", "cuisine", "Minnesotan", "🐟", 30, "$$", "local legend", 0],
+  [43, "Korean BBQ Night", "Galbi, bulgogi, and every banchan they'll bring", "cuisine", "Korean", "🥩", 60, "$$$", "date night", 0],
+  [44, "Bibimbap", "Rice bowl with veggies, gochujang, and a runny egg", "cuisine", "Korean", "🍚", 30, "$$", "healthy", 0],
+  [45, "Kimchi Fried Rice", "Leftover rice's best life, fried egg on top", "quick", "Korean", "🍳", 15, "$", "budget|spicy", 0],
+  [46, "Chicken Tikka Masala", "Creamy tomato curry, with naan for dragging through it", "takeout", "Indian", "🍛", 30, "$$", "comfort", 0],
+  [47, "Chana Masala", "Spiced chickpea curry over basmati", "homecooked", "Indian", "🫘", 30, "$", "vegetarian|budget", 0],
+  [48, "Thai Green Curry", "Coconut curry with Thai basil and jasmine rice", "cuisine", "Thai", "🥥", 30, "$$", "spicy", 0],
+  [49, "Banh Mi", "Crusty baguette, pickled veg, cilantro, jalapeño", "takeout", "Vietnamese", "🥖", 15, "$", "weeknight", 0],
+  [50, "Falafel Bowls", "Hummus, tabbouleh, and a tahini drizzle", "quick", "Middle Eastern", "🧆", 20, "$", "vegetarian|healthy", 0],
+  [51, "Shakshuka", "Eggs poached in spiced tomato sauce, crusty bread for dunking", "quick", "Middle Eastern", "🍳", 25, "$", "vegetarian|budget", 0],
+  [52, "Fish Tacos", "Crispy fish, cabbage slaw, lime crema", "homecooked", "Mexican", "🐟", 25, "$$", "weeknight", 0],
+  [53, "Chicken Fajitas", "Sizzling peppers and onions, warm tortillas", "homecooked", "Tex-Mex", "🫑", 30, "$$", "weeknight", 0],
+  [54, "Nachos Supreme", "A sheet pan of chips, cheese, and everything else", "quick", "Tex-Mex", "🧀", 15, "$", "game day|budget", 0],
+  [55, "Homemade Pizza Night", "Build-your-own pies, everyone picks toppings", "homecooked", "Italian", "🍕", 45, "$", "date night", 0],
+  [56, "Lasagna", "Layers on layers. Tastes even better tomorrow", "homecooked", "Italian", "🍝", 90, "$$", "comfort", 0],
+  [57, "Shrimp Scampi", "Garlic butter shrimp over linguine", "homecooked", "Italian", "🍤", 20, "$$", "date night", 0],
+  [58, "Gnocchi with Brown Butter", "Pillowy potato gnocchi, sage, and parmesan", "homecooked", "Italian", "🧈", 25, "$$", "vegetarian", 0],
+  [59, "Mac & Cheese", "Baked, crunchy top, no apologies", "homecooked", "American", "🧀", 30, "$", "comfort|budget", 0],
+  [60, "Fried Chicken", "Crispy, juicy, with biscuits and honey", "takeout", "Southern", "🍗", 30, "$$", "comfort", 0],
+  [61, "BBQ Ribs", "Fall-off-the-bone with coleslaw and cornbread", "takeout", "BBQ", "🍖", 30, "$$$", "game day", 0],
+  [62, "Chicken Wings", "Buffalo, garlic parm, or dry rub", "takeout", "American", "🔥", 25, "$$", "game day|spicy", 0],
+  [63, "Chili", "Big pot, cornbread, all the toppings", "homecooked", "American", "🌶️", 60, "$", "comfort|budget", 0],
+  [64, "Jambalaya", "Sausage, shrimp, and rice with Cajun spice", "homecooked", "Cajun", "🍤", 50, "$$", "spicy", 0],
+  [65, "Teriyaki Salmon", "Glazed salmon, rice, and steamed broccoli", "homecooked", "Japanese", "🐟", 25, "$$", "healthy|weeknight", 0],
+  [66, "Poke Bowls", "Fresh ahi, rice, avocado, and spicy mayo", "takeout", "Hawaiian", "🥑", 15, "$$", "healthy", 0],
+  [67, "Tonkatsu", "Crispy pork cutlet, shredded cabbage, katsu sauce", "cuisine", "Japanese", "🍱", 35, "$$", "comfort", 0],
+  [68, "Mapo Tofu", "Silky tofu in numbing Sichuan chili sauce", "cuisine", "Sichuan", "🌶️", 25, "$", "spicy|budget", 0],
+  [69, "Hot Pot Night", "A bubbling pot and a table full of things to dip", "cuisine", "Chinese", "🍲", 60, "$$", "date night", 0],
+  [70, "Greek Souvlaki Plates", "Chicken skewers, tzatziki, and a big Greek salad", "homecooked", "Greek", "🫒", 35, "$$", "healthy|grill", 0],
+  [71, "Cobb Salad", "Bacon, egg, avocado, blue cheese. A salad with ambition", "quick", "American", "🥗", 15, "$$", "healthy", 0],
+  [72, "BLT Night", "Thick-cut bacon, ripe tomatoes, toasted bread", "quick", "American", "🥓", 15, "$", "weeknight|budget", 0],
+  [73, "Sloppy Joes", "Messy, nostalgic, and done in 20", "quick", "American", "🥫", 20, "$", "budget|comfort", 0],
+  [74, "Meatloaf & Mashed Potatoes", "The Sunday-supper classic", "homecooked", "American", "🍽️", 75, "$$", "comfort", 0],
+  [75, "Loaded Baked Potatoes", "Butter, cheddar, bacon, sour cream, chives", "homecooked", "American", "🥔", 60, "$", "budget|comfort", 0]
+];
+</script>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- constants ---------- */
+const CATS = {
+  homecooked:{label:'Home-cooked', c:'#E8553D', c2:'#FFB59F'},
+  takeout:   {label:'Takeout',     c:'#1F9E8F', c2:'#9BE7DB'},
+  quick:     {label:'Quick & easy',c:'#E39A1B', c2:'#FFDD8F'},
+  cuisine:   {label:'Cuisine',     c:'#7A55B0', c2:'#CDB8F0'},
+  custom:    {label:'Custom',      c:'#D2577F', c2:'#F8BBD0'}
+};
+const PILES = { super:'★ Must have', like:'♥ Yum', pass:'✕ Nope' };
+const BASE = window.DINDER_DATA.map(r => ({
+  id:r[0], name:r[1], description:r[2], category:r[3], cuisine:r[4], emoji:r[5],
+  time:r[6], cost:r[7], tags:r[8] ? r[8].split('|') : [], house:!!r[9]
+}));
+const KEY = 'dinder.v3';
+const LINES = ["Swipe right if it's calling your name.","Your stomach already knows.","Trust the deck.","Somebody has to decide. Might as well be you.","No dishes? Swipe right on takeout."];
+
+/* ---------- state & storage ---------- */
+const clone = o => JSON.parse(JSON.stringify(o));
+const emptySw = () => ({ solo: {}, person1: {}, person2: {} });
+const emptyLog = () => ({ solo: [], person1: [], person2: [] });
+function defaults(){
+  return { dinners: clone(BASE), deleted: [], mode: 'solo', user: 'person1',
+    names: { person1: 'Me', person2: 'My husband' }, swipes: emptySw(), log: emptyLog(),
+    filter: { cat: 'all', ours: false, fast: false, cheap: false } };
+}
+function load(){
+  const d = defaults(); let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+  if (!s || !Array.isArray(s.dinners)) return d;
+  const m = Object.assign(d, s);
+  m.swipes = Object.assign(emptySw(), s.swipes || {});
+  m.filter = Object.assign(defaults().filter, s.filter || {});
+  m.names  = Object.assign(defaults().names,  s.names  || {});
+  m.log = Object.assign(emptyLog(), s.log || {});
+  for (const k of Object.keys(m.swipes)) { const ids = Object.keys(m.swipes[k]).map(Number); const have = new Set(m.log[k]); ids.forEach(i => have.has(i) || m.log[k].push(i)); }
+  const have = new Set(m.dinners.map(x => x.id));
+  BASE.forEach(b => { if (!have.has(b.id) && !m.deleted.includes(b.id)) m.dinners.push(clone(b)); });
+  return m;
+}
+let S = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let order = shuffle(S.dinners.map(d => d.id));
+let history = [];
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cat = d => CATS[d.category] || CATS.custom;
+const key = () => S.mode === 'solo' ? 'solo' : S.user;
+const other = () => S.user === 'person1' ? 'person2' : 'person1';
+const liked = v => v === 'like' || v === 'super';
+const byId = id => S.dinners.find(d => d.id === id);
+const fmtTime = m => !m ? '—' : m >= 120 ? `${Math.round(m/60)} hrs` : m >= 60 ? `${Math.floor(m/60)} hr${m%60 ? ' ' + m%60 + ' min' : ''}` : `${m} min`;
+const costWord = c => ({'$':'Easy on the wallet','$$':'Middle of the road','$$$':'Treat yourself'})[c] || '';
+const vars = d => `--c:${cat(d).c};--c2:${cat(d).c2}`;
+const hash = n => { let x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); };
+const rect = el => el.getBoundingClientRect();
+const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+
+function passes(d){
+  const f = S.filter;
+  if (f.cat !== 'all' && d.category !== f.cat) return false;
+  if (f.ours && !d.house) return false;
+  if (f.fast && !(d.time && d.time <= 30)) return false;
+  if (f.cheap && d.cost !== '$') return false;
+  return true;
+}
+const deck = () => { const sw = S.swipes[key()]; return order.map(byId).filter(d => d && passes(d) && !sw[d.id]); };
+const pile = v => S.log[key()].filter(id => S.swipes[key()][id] === v).map(byId).filter(Boolean);
+function matches(){
+  if (S.mode === 'solo') return S.dinners.filter(d => liked(S.swipes.solo[d.id]));
+  const a = S.swipes.person1, b = S.swipes.person2;
+  return S.dinners.filter(d => liked(a[d.id]) && liked(b[d.id]));
+}
+const isSuper = d => S.mode === 'solo' ? S.swipes.solo[d.id] === 'super' : (S.swipes.person1[d.id] === 'super' || S.swipes.person2[d.id] === 'super');
+
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ---------- header ---------- */
+function renderHeader(){
+  $$('#modes button').forEach(b => { const on = b.dataset.val === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const t = $('#turn');
+  t.classList.toggle('on', S.mode === 'shared');
+  t.innerHTML = S.mode === 'shared' ? `<span>🍴 <b>${esc(S.names[S.user])}</b>'s turn</span><button data-act="handoff">Pass to ${esc(S.names[other()])} ⇄</button>` : '';
+  const f = S.filter;
+  const chip = (on, act, val, html) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-val="${val}">${html}</button>`;
+  let h = chip(f.cat === 'all', 'cat', 'all', 'All dishes') + chip(f.ours, 'tog', 'ours', '♥ Our picks') + chip(f.fast, 'tog', 'fast', '⏱ 30 min or less') + chip(f.cheap, 'tog', 'cheap', '$ Cheap eats');
+  for (const [k, c] of Object.entries(CATS)) {
+    if (k === 'custom' && !S.dinners.some(d => d.category === 'custom')) continue;
+    h += chip(f.cat === k, 'cat', k, `<span class="dot" style="background:${c.c}"></span>${c.label}`);
+  }
+  $('#chips').innerHTML = h;
+  const n = matches().length, b = $('#mcount'); b.hidden = !n; b.textContent = n;
+}
+
+/* ---------- card markup ---------- */
+function cardHTML(d){
+  const c = cat(d);
+  return `
+  <div class="flip">
+    <div class="face front">
+      <div class="plate">
+        <span class="badge">${esc(c.label)}</span>
+        ${d.house ? '<span class="ribbon"><i>♥</i> Our pick</span>' : ''}
+        <div class="dish"><span>${esc(d.emoji || '🍽️')}</span></div>
+      </div>
+      <div class="body">
+        <h2>${esc(d.name)}</h2>
+        <p>${esc(d.description)}</p>
+        <div class="meta">
+          ${d.time ? `<span>⏱ ${fmtTime(d.time)}</span>` : ''}${d.cost ? `<span>${esc(d.cost)}</span>` : ''}${d.cuisine ? `<span>${esc(d.cuisine)}</span>` : ''}
+        </div>
+      </div>
+      <div class="hint">tap to flip ↻</div>
+    </div>
+    <div class="face back">
+      <div class="hd"><span>${esc(d.emoji || '🍽️')}</span><h3>${esc(d.name)}</h3></div>
+      <div class="quote">“${esc(d.description || 'A mystery dish. Brave.')}”</div>
+      <dl>
+        <dt>Cuisine</dt><dd>${esc(d.cuisine || '—')}</dd>
+        <dt>Time</dt><dd>${fmtTime(d.time)}</dd>
+        <dt>Cost</dt><dd>${esc(d.cost || '')} ${costWord(d.cost)}</dd>
+        <dt>Type</dt><dd>${esc(c.label)}</dd>
+      </dl>
+      ${d.tags && d.tags.length ? `<div class="tags">${d.tags.map(t => `<span>#${esc(t)}</span>`).join('')}</div>` : ''}
+      ${d.house ? '<div class="tags"><span>♥ One of our originals</span></div>' : ''}
+      <div class="foot">${LINES[d.id % LINES.length]} · tap to flip back</div>
+    </div>
+  </div>
+  <div class="stamp like">YUM</div><div class="stamp nope">NOPE</div><div class="stamp super">MUST ★</div>`;
+}
+
+/* ---------- table rendering ---------- */
+const slot = $('#slot');
+let cur = null;          // { id, el }
+let busy = false;
+
+function renderDraw(remaining){
+  const dr = $('#draw');
+  const n = Math.max(0, remaining);
+  const backs = n === 0 ? 0 : Math.min(7, Math.max(1, Math.ceil(n / 6)));
+  dr.classList.toggle('empty-pile', n === 0);
+  dr.innerHTML = Array.from({ length: backs }, (_, i) => `<div class="cb" style="--i:${i}"></div>`).join('');
+  $('#count').innerHTML = n ? `<b>${n}</b> card${n === 1 ? '' : 's'} left` : 'Deck empty';
+}
+
+function renderPiles(landId){
+  $('#pilesLabel').textContent = S.mode === 'solo' ? 'Your piles' : `${S.names[S.user]}'s piles`;
+  for (const v of Object.keys(PILES)) {
+    const list = pile(v);
+    const p = $(`.pile[data-v="${v}"]`), st = p.querySelector('.stack');
+    st.classList.toggle('has', list.length > 0);
+    st.innerHTML = list.slice(-4).map(d => {
+      const r = (hash(d.id) * 14 - 7).toFixed(1), x = (hash(d.id + 7) * 8 - 4).toFixed(1), y = (hash(d.id + 3) * 6 - 3).toFixed(1);
+      return `<div class="mini ${d.id === landId ? 'land' : ''}" style="${vars(d)};--r:${r}deg;--x:${x}px;--y:${y}px"><div class="mp">${esc(d.emoji || '🍽️')}</div><div class="mn">${esc(d.name)}</div></div>`;
+    }).join('');
+    p.querySelector('small').textContent = `${list.length} card${list.length === 1 ? '' : 's'}`;
+  }
+  const m = matches();
+  const mb = $('#matchbar');
+  mb.innerHTML = S.mode === 'solo'
+    ? `<div class="tx"><b>${m.length}</b> dish${m.length === 1 ? '' : 'es'} you'd eat tonight<br><small>Must haves + yums</small></div><button class="btn" data-act="decide" ${m.length < 2 ? 'disabled' : ''}>🎲 Decide for me</button>`
+    : `<div class="tx"><b>${m.length}</b> mutual match${m.length === 1 ? '' : 'es'}<br><small>${esc(S.names.person1)} ♥ ${esc(S.names.person2)} both said yes</small></div><button class="btn" data-act="decide" ${m.length < 1 ? 'disabled' : ''}>🎲 Decide for us</button>`;
+}
+
+function renderEmpty(on){
+  const e = $('#empty');
+  e.classList.toggle('on', on);
+  if (!on) return;
+  const total = S.dinners.filter(passes).length;
+  const m = matches().length;
+  const filtered = S.filter.cat !== 'all' || S.filter.ours || S.filter.fast || S.filter.cheap;
+  e.innerHTML = total === 0
+    ? `<div class="big">🤷</div><h2>Nothing on this menu</h2><p>No dishes match those filters.</p><button class="btn" data-act="clearfilters">Clear filters</button>`
+    : `<div class="big">🍽️</div><h2>That's the whole deck</h2>
+       <p>${m ? `<b>${m}</b> match${m > 1 ? 'es' : ''} ready.` : 'No matches yet. Picky tonight?'}${S.mode === 'shared' ? `<br>Maybe it's ${esc(S.names[other()])}'s turn?` : ''}</p>
+       <div class="row">${m ? '<button class="btn" data-act="decide">🎲 Decide</button>' : ''}${S.mode === 'shared' ? '<button class="btn ghost" data-act="handoff">Pass it over</button>' : ''}${filtered ? '<button class="btn ghost" data-act="clearfilters">Clear filters</button>' : ''}<button class="btn ghost" data-act="resetdeck">Reset deck</button></div>`;
+}
+
+function renderTable(opts = {}){
+  const list = deck();
+  const next = list[0];
+  if (cur && (!next || cur.id !== next.id)) { cur.el.remove(); cur = null; }
+  renderDraw(list.length - (next ? 1 : 0) + (next && !cur ? 1 : 0));
+  if (next && !cur) {
+    const el = document.createElement('div');
+    el.className = 'card'; el.setAttribute('style', vars(next)); el.dataset.id = next.id; el.innerHTML = cardHTML(next);
+    slot.appendChild(el); cur = { id: next.id, el };
+    bindDrag(el, next);
+    if (opts.from) flyIn(el, opts.from); else deal(el);
+    renderDraw(list.length - 1);
+  }
+  renderEmpty(!next);
+  renderPiles(opts.land);
+  renderHeader();
+  $('[data-act="undo"]').disabled = !history.some(h => h.k === key());
+  ['pass','super','like'].forEach(a => $(`.act[data-act="${a}"]`).disabled = !next);
+}
+
+/* ---------- animations ---------- */
+function offsetTo(targetEl){
+  const s = rect(slot), t = rect(targetEl);
+  if (!t.width) return null;
+  const a = center(s), b = center(t);
+  return { dx: b.x - a.x, dy: b.y - a.y, sc: t.width / s.width };
+}
+function deal(el){
+  const src = $('#draw .cb:last-child');
+  const o = src && offsetTo(src);
+  el.classList.add('dealing');
+  el.style.transform = o ? `translate(${o.dx}px, ${o.dy}px) scale(${o.sc}) rotateY(180deg) rotate(-4deg)` : 'translateY(-30px) scale(.85) rotateY(180deg)';
+  el.getBoundingClientRect();
+  requestAnimationFrame(() => {
+    el.classList.add('anim'); el.style.transform = '';
+    setTimeout(() => el.classList.remove('dealing'), 300);
+    setTimeout(() => el.classList.remove('anim'), 620);
+  });
+}
+function flyIn(el, fromEl){
+  const o = offsetTo(fromEl);
+  el.style.transform = o ? `translate(${o.dx}px, ${o.dy}px) scale(${o.sc}) rotate(8deg)` : 'scale(.8)';
+  el.getBoundingClientRect();
+  requestAnimationFrame(() => { el.classList.add('anim'); el.style.transform = ''; setTimeout(() => el.classList.remove('anim'), 620); });
+}
+function stamps(el, dx, dy){
+  const cl = v => Math.max(0, Math.min(1, v));
+  const s = -dy > Math.abs(dx) ? cl(-dy / 110) : 0;
+  el.querySelector('.stamp.like').style.opacity = s ? 0 : cl(dx / 110);
+  el.querySelector('.stamp.nope').style.opacity = s ? 0 : cl(-dx / 110);
+  el.querySelector('.stamp.super').style.opacity = s;
+}
+function bindDrag(el, d){
+  let sx = 0, sy = 0, dx = 0, dy = 0, down = false, moved = false;
+  el.addEventListener('pointerdown', e => {
+    if (busy || el.classList.contains('anim')) return;
+    down = true; moved = false; sx = e.clientX; sy = e.clientY; dx = dy = 0;
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!down) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) > 6) { moved = true; el.classList.add('dragging'); el.classList.remove('flipped'); }
+    if (!moved) return;
+    el.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx * 0.06}deg)`;
+    stamps(el, dx, dy);
+  });
+  const end = () => {
+    if (!down) return; down = false;
+    el.classList.remove('dragging');
+    if (!moved) { el.classList.toggle('flipped'); return; }
+    if (dx > 110) send(d, 'like');
+    else if (dx < -110) send(d, 'pass');
+    else if (dy < -110) send(d, 'super');
+    else { el.classList.add('anim'); el.style.transform = ''; stamps(el, 0, 0); setTimeout(() => el.classList.remove('anim'), 620); }
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
+function send(d, verdict){
+  if (busy || !cur || cur.id !== d.id) return;
+  busy = true;
+  const el = cur.el; cur = null;
+  el.classList.remove('flipped');
+  stamps(el, verdict === 'like' ? 200 : verdict === 'pass' ? -200 : 0, verdict === 'super' ? -200 : 0);
+  const target = $(`.pile[data-v="${verdict}"] .stack`);
+  const o = offsetTo(target);
+  const r = (hash(d.id) * 14 - 7).toFixed(1);
+  el.style.zIndex = 30;
+  el.classList.add('anim');
+  el.style.transform = o ? `translate(${o.dx}px, ${o.dy}px) scale(${o.sc}) rotate(${r}deg)` : `translate(${verdict === 'pass' ? -120 : 120}%, 0) rotate(${verdict === 'pass' ? -25 : 25}deg)`;
+  if (!o) el.style.opacity = '0';
+  // record now, deal next card while this one travels
+  const k = key();
+  S.swipes[k][d.id] = verdict;
+  S.log[k] = S.log[k].filter(x => x !== d.id).concat(d.id);
+  history.push({ k, id: d.id });
+  save();
+  setTimeout(() => { busy = false; renderTable(); }, 140);
+  setTimeout(() => {
+    el.remove(); renderPiles(d.id); renderHeader();
+    const tr = rect(target), c = center(tr);
+    if (S.mode === 'shared' && liked(verdict) && liked(S.swipes[other()][d.id])) setTimeout(() => showMatch(d), 150);
+    else if (verdict === 'super') burst(60, c.x, c.y);
+  }, 620);
+}
+const act = v => { const top = deck()[0]; if (top) send(top, v); };
+
+function undo(){
+  if (busy) return;
+  const k = key();
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].k !== k) continue;
+    const { id } = history.splice(i, 1)[0];
+    const v = S.swipes[k][id];
+    const fromEl = $(`.pile[data-v="${v}"] .stack`);
+    delete S.swipes[k][id];
+    S.log[k] = S.log[k].filter(x => x !== id);
+    order = [id, ...order.filter(x => x !== id)];
+    if (cur) { cur.el.remove(); cur = null; }
+    save(); renderTable({ from: fromEl });
+    toast('Pulled it back off the pile');
+    return;
+  }
+}
+
+function putBack(id){
+  const k = key();
+  delete S.swipes[k][id];
+  S.log[k] = S.log[k].filter(x => x !== id);
+  history = history.filter(h => !(h.k === k && h.id === id));
+  order = [id, ...order.filter(x => x !== id)];
+  if (cur) { cur.el.remove(); cur = null; }
+  save(); renderTable();
+}
+
+/* ---------- modals & fx ---------- */
+const modal = $('#modal'), sheet = $('#sheet');
+let spinT;
+function openModal(html, cls = ''){ sheet.className = 'sheet ' + cls; sheet.innerHTML = html; modal.classList.add('on'); }
+function closeModal(){ modal.classList.remove('on'); clearTimeout(spinT); }
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+function showMatch(d){
+  openModal(`
+    <div class="kicker">${esc(S.names.person1)} ♥ ${esc(S.names.person2)}</div>
+    <h2>It's a match!</h2>
+    <div class="plate-lg">${esc(d.emoji || '🍽️')}</div>
+    <div class="dish-name">${esc(d.name)}</div>
+    <p>You both said yes. Dinner might actually be decided.</p>
+    <div class="row"><button class="btn" data-act="pick" data-id="${d.id}">Let's eat this</button><button class="btn ghost" data-act="close">Keep swiping</button></div>`);
+  burst(160, innerWidth / 2, innerHeight * 0.4);
+}
+function decide(){
+  const pool = matches();
+  if (!pool.length) { toast('Match with something first'); return; }
+  closeDrawer();
+  openModal(`
+    <div class="kicker">Let fate decide</div>
+    <div class="plate-lg" id="spinE">🎲</div>
+    <div class="dish-name" id="spinN">Shuffling…</div>
+    <div class="row" id="spinB" style="visibility:hidden"><button class="btn" data-act="close">Done</button><button class="btn ghost" data-act="decide">Spin again</button></div>`, 'spin');
+  let step = 0, delay = 60;
+  const winner = pool[Math.random() * pool.length | 0];
+  const tick = () => {
+    step++;
+    const d = step > 22 ? winner : pool[Math.random() * pool.length | 0];
+    $('#spinE').textContent = d.emoji || '🍽️'; $('#spinN').textContent = d.name;
+    if (step > 22) {
+      sheet.classList.remove('spin');
+      sheet.querySelector('.kicker').textContent = "Tonight we're having";
+      $('#spinB').style.visibility = 'visible';
+      burst(160, innerWidth / 2, innerHeight * 0.4);
+      return;
+    }
+    delay *= 1.12; spinT = setTimeout(tick, delay);
+  };
+  clearTimeout(spinT); spinT = setTimeout(tick, delay);
+}
+function handoff(){
+  const n = S.names[other()];
+  openModal(`
+    <div class="kicker">Together mode</div>
+    <div class="plate-lg">🤝</div>
+    <h2 style="font-size:2rem">Pass it to ${esc(n)}</h2>
+    <p>No peeking at each other's piles. Matches show up when you both say yes.</p>
+    <div class="row"><button class="btn" data-act="becomeother">I'm ${esc(n)}, let's go</button><button class="btn ghost" data-act="close">Not yet</button></div>`);
+}
+
+const fx = $('#fx'); let ctx = null; try { ctx = fx.getContext('2d'); } catch(e) {}
+let parts = [], raf = 0;
+function sizeFx(){ if (!ctx) return; fx.width = innerWidth * devicePixelRatio; fx.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
+addEventListener('resize', sizeFx); sizeFx();
+function burst(n, x, y){
+  if (!ctx || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#E8553D','#E9A422','#2FA36F','#7A55B0','#1F9E8F','#F8BBD0'];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, r: 3 + Math.random() * 5, c: cols[i % cols.length], rot: Math.random() * 6, vr: (Math.random() - .5) * .4, life: 1 });
+  }
+  if (!raf) raf = requestAnimationFrame(loop);
+}
+function loop(){
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  parts = parts.filter(p => p.life > 0);
+  for (const p of parts) {
+    p.x += p.vx; p.y += p.vy; p.vy += .28; p.vx *= .985; p.rot += p.vr; p.life -= .011;
+    ctx.save(); ctx.globalAlpha = Math.max(0, p.life); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.fillStyle = p.c; ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
+  }
+  raf = parts.length ? requestAnimationFrame(loop) : 0;
+  if (!raf) ctx.clearRect(0, 0, innerWidth, innerHeight);
+}
+
+/* ---------- drawer ---------- */
+let drawer = null, drawerArg = null;
+function openDrawer(kind, arg){ drawer = kind; drawerArg = arg; renderDrawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false'); }
+function closeDrawer(){ drawer = null; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true'); }
+$('#scrim').addEventListener('click', closeDrawer);
+function renderDrawer(){
+  if (!drawer) return;
+  if (drawer === 'matches') renderMatches();
+  if (drawer === 'pile') renderPile(drawerArg);
+  if (drawer === 'menu') renderMenu();
+  if (drawer === 'settings') renderSettings();
+}
+function itemHTML(d, right = ''){
+  return `<div class="item" style="${vars(d)}"><div class="em">${esc(d.emoji || '🍽️')}</div>
+    <div class="tx"><b>${esc(d.name)}${d.house ? ' <span style="color:var(--tomato)">♥</span>' : ''}</b><small>${esc(cat(d).label)} · ${fmtTime(d.time)} · ${esc(d.cost || '')}</small></div>${right}</div>`;
+}
+const backBtn = id => `<button class="ic" data-act="putback" data-id="${id}" title="Put back in the deck" aria-label="Put back in the deck">↩</button>`;
+
+function renderMatches(){
+  $('#dtitle').textContent = S.mode === 'solo' ? 'Your likes' : 'Mutual matches';
+  const m = matches().sort((a, b) => isSuper(b) - isSuper(a));
+  let h = `<div class="lead"><span>${m.length} dish${m.length === 1 ? '' : 'es'} ${S.mode === 'solo' ? 'you said yes to' : 'you both want'}</span>${m.length ? `<button class="btn" data-act="decide">🎲 Decide</button>` : ''}</div>`;
+  h += m.length ? m.map(d => itemHTML(d, isSuper(d) ? '<span class="star" title="Must have">★</span>' : '')).join('')
+    : `<p style="color:var(--dim);padding:20px 0;text-align:center">${S.mode === 'solo' ? 'Nothing yet. Swipe right on something that sounds good.' : 'Both of you need to swipe right on the same dish.'}</p>`;
+  if (S.mode === 'shared') {
+    for (const p of ['person1', 'person2']) {
+      const o = p === 'person1' ? 'person2' : 'person1';
+      const w = S.dinners.filter(d => liked(S.swipes[p][d.id]) && !S.swipes[o][d.id]);
+      if (w.length) h += `<div class="sub">${esc(S.names[p])} likes · waiting on ${esc(S.names[o])}</div>` + w.map(d => itemHTML(d)).join('');
+    }
+  }
+  $('#dbody').innerHTML = h;
+}
+function renderPile(v){
+  const list = pile(v).reverse();
+  $('#dtitle').textContent = PILES[v];
+  $('#dbody').innerHTML = `<div class="lead"><span>${list.length} card${list.length === 1 ? '' : 's'}${S.mode === 'shared' ? ` in ${esc(S.names[S.user])}'s pile` : ''} · newest first</span></div>` +
+    (list.length ? list.map(d => itemHTML(d, backBtn(d.id))).join('') : '<p style="color:var(--dim);padding:20px 0;text-align:center">Empty pile.</p>');
+}
+
+let menuQ = '', editing = null, formOpen = false;
+function renderMenu(){
+  $('#dtitle').textContent = 'The menu';
+  const q = menuQ.toLowerCase();
+  const list = S.dinners.filter(d => !q || [d.name, d.description, d.cuisine, (d.tags || []).join(' ')].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => (b.house - a.house) || a.name.localeCompare(b.name));
+  const e = editing ? byId(editing) : null;
+  const opt = cur => Object.entries(CATS).map(([k, c]) => `<option value="${k}" ${k === (cur || 'custom') ? 'selected' : ''}>${c.label}</option>`).join('');
+  let h = `<div class="lead"><span>${S.dinners.length} dishes · ${S.dinners.filter(d => d.house).length} are ours</span><button class="btn" data-act="newdish">${formOpen ? 'Close' : '+ Add dish'}</button></div>`;
+  if (formOpen) h += `
+    <form class="panel" id="dishform"><h3>${e ? 'Edit dish' : 'Add a dish'}</h3><div class="form">
+      <label class="wide">Name<input name="name" required maxlength="60" value="${esc(e?.name)}" placeholder="e.g. Grandma's Goulash"></label>
+      <label class="wide">Description<input name="description" maxlength="140" value="${esc(e?.description)}" placeholder="What makes it good?"></label>
+      <label>Category<select name="category">${opt(e?.category)}</select></label>
+      <label>Emoji<input name="emoji" maxlength="4" value="${esc(e?.emoji || '🍽️')}"></label>
+      <label>Cuisine<input name="cuisine" maxlength="30" value="${esc(e?.cuisine)}"></label>
+      <label>Minutes<input name="time" type="number" min="1" max="600" value="${esc(e?.time || 30)}"></label>
+      <label>Cost<select name="cost">${['$','$$','$$$'].map(c => `<option ${c === (e?.cost || '$$') ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="check"><input type="checkbox" name="house" ${e?.house || !e ? 'checked' : ''}> ♥ One of ours</label>
+      <div class="wide row" style="justify-content:flex-start"><button class="btn" type="submit">${e ? 'Save changes' : 'Add to deck'}</button><button class="btn ghost" type="button" data-act="cancelform">Cancel</button></div>
+    </div></form>`;
+  h += `<input class="search" id="q" placeholder="Search dishes, cuisines, tags…" value="${esc(menuQ)}">`;
+  h += list.map(d => itemHTML(d, `<button class="ic" data-act="edit" data-id="${d.id}" title="Edit" aria-label="Edit">✎</button><button class="ic" data-act="del" data-id="${d.id}" title="Delete" aria-label="Delete">✕</button>`)).join('') || '<p style="color:var(--dim);text-align:center;padding:20px">No dishes found.</p>';
+  $('#dbody').innerHTML = h;
+  const qi = $('#q'); qi.addEventListener('input', () => { menuQ = qi.value; renderMenu(); const n = $('#q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+  const f = $('#dishform'); if (f) f.addEventListener('submit', saveDish);
+}
+function saveDish(ev){
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const v = { name: fd.get('name').trim(), description: fd.get('description').trim(), category: fd.get('category'),
+    emoji: fd.get('emoji').trim() || '🍽️', cuisine: fd.get('cuisine').trim(), time: +fd.get('time') || null, cost: fd.get('cost'), house: !!fd.get('house') };
+  if (!v.name) return;
+  if (editing) { Object.assign(byId(editing), v); toast('Saved'); if (cur && cur.id === editing) { cur.el.remove(); cur = null; } }
+  else { const id = Date.now(); S.dinners.push({ id, tags: [], ...v }); order.unshift(id); if (cur) { cur.el.remove(); cur = null; } toast(`${v.name} is on top of the deck`); }
+  editing = null; formOpen = false; save(); renderMenu(); renderTable();
+}
+
+function renderSettings(){
+  $('#dtitle').textContent = 'Settings';
+  const sw = S.swipes[key()];
+  const swiped = Object.keys(sw).length, likes = Object.values(sw).filter(liked).length;
+  const counts = Object.keys(CATS).map(k => [k, S.dinners.filter(d => d.category === k).length]).filter(x => x[1]);
+  const max = Math.max(...counts.map(x => x[1]));
+  $('#dbody').innerHTML = `
+    <div class="panel"><h3>How are you swiping?</h3>
+      <div class="seg wide"><button data-act="mode" data-val="solo" class="${S.mode === 'solo' ? 'on' : ''}">🙋 Solo</button><button data-act="mode" data-val="shared" class="${S.mode === 'shared' ? 'on' : ''}">👥 Together</button></div>
+      <p style="color:var(--dim);font-size:.8rem;margin-top:10px">Together mode: take turns on one screen. A dish becomes a match only when you both swipe right.</p>
+    </div>
+    <div class="panel"><h3>Who's eating?</h3><div class="form">
+      <label>Person 1<input data-name="person1" value="${esc(S.names.person1)}" maxlength="20"></label>
+      <label>Person 2<input data-name="person2" value="${esc(S.names.person2)}" maxlength="20"></label>
+    </div></div>
+    <div class="panel"><h3>${S.mode === 'solo' ? 'Your' : esc(S.names[S.user]) + "'s"} stats</h3><div class="stats">
+      <div class="stat"><b>${S.dinners.length}</b><small>dishes</small></div>
+      <div class="stat"><b>${swiped}</b><small>swiped</small></div>
+      <div class="stat"><b>${likes}</b><small>liked</small></div>
+      <div class="stat"><b>${matches().length}</b><small>matches</small></div>
+    </div></div>
+    <div class="panel"><h3>What's on the menu</h3>
+      ${counts.map(([k, n]) => `<div class="bar"><span>${CATS[k].label}</span><div class="tr"><i style="width:${n / max * 100}%;background:${CATS[k].c}"></i></div><em>${n}</em></div>`).join('')}
+    </div>
+    <div class="panel"><h3>Start over</h3><div style="display:grid;gap:8px">
+      <button class="btn ghost full" data-act="resetdeck">Reset ${S.mode === 'solo' ? 'my' : esc(S.names[S.user]) + "'s"} deck</button>
+      <button class="btn ghost full" data-act="resetboth">Reset every pile (solo and together)</button>
+      <button class="btn ghost full" data-act="restoremenu">Restore the original menu</button>
+      <button class="btn warn full" data-act="resetall">Reset everything</button>
+    </div></div>
+    <div class="sig">Dinder · made with <i>♥</i> at our kitchen table · est. April 2026</div>`;
+  $$('[data-name]', $('#dbody')).forEach(inp => inp.addEventListener('change', () => {
+    S.names[inp.dataset.name] = inp.value.trim() || (inp.dataset.name === 'person1' ? 'Person 1' : 'Person 2');
+    save(); renderTable(); toast('Names saved');
+  }));
+}
+
+/* ---------- events ---------- */
+function fresh(){ if (cur) { cur.el.remove(); cur = null; } order = shuffle(S.dinners.map(d => d.id)); save(); renderTable(); renderDrawer(); }
+
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]');
+  if (o) return openDrawer(o.dataset.open, o.dataset.v);
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, id = +b.dataset.id, val = b.dataset.val;
+  switch (a) {
+    case 'like': case 'pass': case 'super': act(a); break;
+    case 'undo': undo(); break;
+    case 'cat': S.filter.cat = val; save(); renderTable(); break;
+    case 'tog': S.filter[val] = !S.filter[val]; save(); renderTable(); break;
+    case 'clearfilters': S.filter = defaults().filter; save(); renderTable(); break;
+    case 'mode':
+      if (S.mode === val) break;
+      S.mode = val; save(); if (cur) { cur.el.remove(); cur = null; } renderTable(); renderDrawer();
+      toast(val === 'solo' ? 'Solo mode: just you' : `Together with ${S.names[other()]}. ${S.names[S.user]} is up`); break;
+    case 'handoff': handoff(); break;
+    case 'becomeother': S.user = other(); save(); closeModal(); if (cur) { cur.el.remove(); cur = null; } renderTable(); toast(`${S.names[S.user]}'s turn`); break;
+    case 'resetdeck': {
+      const who = S.mode === 'solo' ? 'your' : `${S.names[S.user]}'s`;
+      if (!confirm(`Reset ${who} piles and reshuffle the deck?${S.mode === 'shared' ? `\n(${S.names[other()]}'s piles stay put.)` : ''}`)) break;
+      S.swipes[key()] = {}; S.log[key()] = []; history = history.filter(h => h.k !== key());
+      fresh(); toast('Fresh deck, shuffled'); break;
+    }
+    case 'resetboth':
+      if (!confirm('Clear every pile for solo and together mode?')) break;
+      S.swipes = emptySw(); S.log = emptyLog(); history = []; fresh(); toast('All piles cleared'); break;
+    case 'close': closeModal(); break;
+    case 'closedrawer': closeDrawer(); break;
+    case 'decide': decide(); break;
+    case 'pick': { const d = byId(id); closeModal(); toast(`${d.emoji} ${d.name} it is!`); burst(120, innerWidth / 2, innerHeight / 2); break; }
+    case 'putback': putBack(id); renderDrawer(); toast('Back in the deck, on top'); break;
+    case 'newdish': formOpen = !formOpen; editing = null; renderMenu(); break;
+    case 'cancelform': formOpen = false; editing = null; renderMenu(); break;
+    case 'edit': editing = id; formOpen = true; renderMenu(); $('#dbody').scrollTop = 0; break;
+    case 'del': {
+      const d = byId(id); if (!d || !confirm(`Remove "${d.name}" from the menu?`)) break;
+      S.dinners = S.dinners.filter(x => x.id !== id);
+      if (BASE.some(x => x.id === id)) S.deleted.push(id);
+      if (cur && cur.id === id) { cur.el.remove(); cur = null; }
+      save(); renderMenu(); renderTable(); break;
+    }
+    case 'restoremenu':
+      if (!confirm('Bring back every original dish? Your custom dishes stay.')) break;
+      S.deleted = []; S.dinners = [...BASE.map(b => byId(b.id) || clone(b)), ...S.dinners.filter(d => !BASE.some(x => x.id === d.id))];
+      fresh(); toast('Original menu restored'); break;
+    case 'resetall':
+      if (!confirm('Reset everything: piles, names, custom dishes?')) break;
+      S = defaults(); history = []; fresh(); toast('All fresh'); break;
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea, select')) return;
+  if (modal.classList.contains('on')) { if (e.key === 'Escape') closeModal(); return; }
+  if (drawer) { if (e.key === 'Escape') closeDrawer(); return; }
+  if (e.key === 'ArrowRight') act('like');
+  else if (e.key === 'ArrowLeft') act('pass');
+  else if (e.key === 'ArrowUp') { e.preventDefault(); act('super'); }
+  else if (e.key.toLowerCase() === 'z') undo();
+  else if (e.key === ' ') { e.preventDefault(); if (cur) cur.el.classList.toggle('flipped'); }
+});
+
+renderTable();
+})();
+</script>
+</body>
+</html>
